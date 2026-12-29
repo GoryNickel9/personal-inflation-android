@@ -101,6 +101,31 @@ class NativeAppTest {
         compose.onNodeWithText("Il paniere è ancora vuoto").assertExists()
     }
 
+    private fun openBasketWithPrices(count: Int) {
+        launch(FakeGateway(TrackerData(listOf(product), data.observations.take(count))))
+        compose.onNodeWithText("Paniere", useUnmergedTree = true).performClick()
+        reveal(hasText("Storico prezzi ($count)")).assertIsDisplayed()
+    }
+
+    @Test fun singlePriceShowsPriceWithoutEmptyMessageOrComparison() {
+        openBasketWithPrices(1)
+        compose.onNodeWithText("1,00", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Nessun prezzo registrato").assertDoesNotExist()
+        compose.onNodeWithText("rispetto all’acquisto precedente", substring = true).assertDoesNotExist()
+    }
+
+    @Test fun noPricesShowsEmptyMessage() {
+        openBasketWithPrices(0)
+        compose.onNodeWithText("Nessun prezzo registrato").assertIsDisplayed()
+        compose.onNodeWithText("Storico prezzi (0)").assertIsNotEnabled()
+    }
+
+    @Test fun twoPricesShowComparisonWithoutEmptyMessage() {
+        openBasketWithPrices(2)
+        compose.onNodeWithText("+20,0% rispetto all’acquisto precedente").assertIsDisplayed()
+        compose.onNodeWithText("Nessun prezzo registrato").assertDoesNotExist()
+    }
+
     @Test fun nativeNavigationChartAndDeleteConfirmation() {
         val gateway = FakeGateway(data)
         launch(gateway)

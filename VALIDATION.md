@@ -1,5 +1,11 @@
 # Verifiche di Dispensa per Android
 
+## Dispensa 2.0.1 · 29 dicembre 2026
+
+Il test con un solo prezzo ha riprodotto il messaggio «Nessun prezzo registrato» sulla 2.0.0. Dopo la correzione sono passati i tre test mirati su Android 15. Con zero prezzi il messaggio è visibile e lo storico è disabilitato. Con un prezzo la scheda mostra il prezzo e la data. Con due prezzi mostra anche la variazione rispetto al precedente.
+
+L’emulatore ha segnalato un timeout di avvio e un blocco del launcher al primo tentativo. La ripetizione sulla stessa build ha completato i tre test. Sono passati anche i 35 test JVM e i 9 test Python.
+
 ## Dispensa 2.0.0 · 29 dicembre 2026
 
 Il riferimento per i calcoli è il commit web `02dcd0a`. Lo script `scripts/generate-parity.mjs` genera 60 panieri di prova con seme `20261023` e ricava i risultati dal codice TypeScript. I test confrontano le sette durate, il contributo di ogni prodotto, le serie storiche e la variazione su base annua. Per gli acquisti e le rimozioni i test usano dati simulati.

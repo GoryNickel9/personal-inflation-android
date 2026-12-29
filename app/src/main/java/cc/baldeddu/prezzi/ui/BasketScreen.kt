@@ -132,7 +132,10 @@ private fun ProductCard(product: Product, data: TrackerData, enabled: Boolean, f
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    entries.firstOrNull()?.let { latest ->
+                    val latest = entries.firstOrNull()
+                    if (latest == null) {
+                        Text("Nessun prezzo registrato")
+                    } else {
                         Text("${euro(latest.unitPriceCents.toDouble())}/${product.unit}", style = MaterialTheme.typography.titleLarge)
                         Text(day(latest.observedOn) + (latest.location?.let { " · $it" } ?: ""), style = MaterialTheme.typography.bodySmall)
                         entries.getOrNull(1)?.let { previous ->
@@ -140,7 +143,7 @@ private fun ProductCard(product: Product, data: TrackerData, enabled: Boolean, f
                             Text("${percent(change)} rispetto all’acquisto precedente", style = MaterialTheme.typography.bodySmall,
                                 color = if (change > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary)
                         }
-                    } ?: Text("Nessun prezzo registrato")
+                    }
                 }
                 IconButton(onClick = delete, enabled = enabled) {
                     Icon(Icons.Default.Delete, "Rimuovi ${product.label}", tint = MaterialTheme.colorScheme.onSurfaceVariant)

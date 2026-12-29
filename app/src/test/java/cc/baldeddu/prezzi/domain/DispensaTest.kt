@@ -17,6 +17,20 @@ class DispensaTest {
         Observation(5, 2, 1100, day),
     ))
 
+    @Test fun coverageUsesDistinctProductsAndKeepsTheSameComparison() {
+        val window = ComparisonWindow(365, "12 mesi")
+        val metric = inflationFor(data, window)
+        assertEquals(1, metric.priorProducts)
+        assertEquals(2, metric.currentProducts)
+        assertEquals(1, metric.matched)
+        assertFalse(metric.lowCoverage(2))
+        assertTrue(metric.lowCoverage(3))
+        val missing = inflationFor(data, ComparisonWindow(90, "3 mesi"))
+        assertEquals(0, missing.priorProducts)
+        assertFalse(missing.lowCoverage(2))
+        assertNull(missing.rate)
+    }
+
     @Test fun latestTotalAndAnnualEffectUseDifferentProductSets() {
         val trends = basketTrends(data)
         val current = trends.matched.last()

@@ -187,6 +187,21 @@ class NativeAppTest {
         assertEquals(0, gateway.writes)
     }
 
+    @Test fun coverageExplainsMissingAndLimitedComparisons() {
+        val other = product.copy(id = 2, name = "Pane")
+        val third = product.copy(id = 3, name = "Pasta")
+        val previous = Observation(3, 2, 200, LocalDate.parse("2024-09-01"))
+        launch(FakeGateway(TrackerData(listOf(product, other, third), data.observations + previous)))
+        reveal(hasText("3 mesi")).performClick()
+        reveal(hasText("0 su 3 prodotti confrontabili")).assertExists()
+        reveal(hasText("non hanno prodotti in comune", substring = true)).assertExists()
+        reveal(hasText("1 mese")).performClick()
+        reveal(hasText("Nel periodo precedente non ci sono prezzi registrati.")).assertExists()
+        reveal(hasText("12 mesi")).performClick()
+        reveal(hasText("1 su 3 prodotti confrontabili")).assertExists()
+        reveal(hasText("Copertura bassa", substring = true)).assertExists()
+    }
+
     @Test fun comparisonDrilldownAndRepeatPurchaseRespectDates() {
         val gateway = FakeGateway(data)
         launch(gateway)

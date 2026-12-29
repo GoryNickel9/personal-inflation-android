@@ -15,7 +15,10 @@ data class WindowMetric(
     val window: ComparisonWindow, val anchor: LocalDate?, val matched: Int,
     val currentCost: Double, val priorCost: Double,
     val contributions: List<Contribution> = emptyList(),
+    val priorProducts: Int = 0, val currentProducts: Int = 0,
 ) {
+    fun lowCoverage(total: Int) = matched > 0 && matched * 2 < total
+
     val rate: Double? get() = if (matched > 0 && priorCost > 0) currentCost / priorCost - 1 else null
     val differenceCents: Double? get() = if (matched > 0) currentCost - priorCost else null
     val currentStart: LocalDate? get() = anchor?.plusDays(1)?.minusDays(window.days.toLong())
@@ -31,12 +34,16 @@ fun inflationFor(data: TrackerData, window: ComparisonWindow): WindowMetric {
     val priorStart = start.minusDays(window.days.toLong())
     var currentCost = 0.0
     var priorCost = 0.0
+    var priorProducts = 0
+    var currentProducts = 0
     val contributions = mutableListOf<Contribution>()
     val grouped = data.observations.groupBy { it.productId }
     for (product in data.products) {
         val entries = grouped[product.id].orEmpty()
         val current = entries.filter { it.observedOn >= start && it.observedOn < end }
         val prior = entries.filter { it.observedOn >= priorStart && it.observedOn < start }
+        if (prior.isNotEmpty()) priorProducts++
+        if (current.isNotEmpty()) currentProducts++
         if (current.isEmpty() || prior.isEmpty()) continue
         val now = current.map { it.unitPriceCents }.average() * product.basketQuantity
         val before = prior.map { it.unitPriceCents }.average() * product.basketQuantity
@@ -44,7 +51,7 @@ fun inflationFor(data: TrackerData, window: ComparisonWindow): WindowMetric {
         priorCost += before
         contributions += Contribution(product, now - before)
     }
-    return WindowMetric(window, anchor, contributions.size, currentCost, priorCost, contributions)
+    return WindowMetric(window, anchor, contributions.size, currentCost, priorCost, contributions, priorProducts, currentProducts)
 }
 
 data class PricePoint(

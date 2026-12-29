@@ -27,6 +27,7 @@ import cc.baldeddu.prezzi.TrackerState
 import cc.baldeddu.prezzi.domain.*
 import kotlin.math.abs
 
+private val coverageAmber = Color(0xFFFFD18B)
 private val foodIcons = listOf(
     "olio" to R.drawable.food_olio, "spaghetti|pasta|penne|fusilli" to R.drawable.food_pasta,
     "caff[èe]" to R.drawable.food_caffe, "mel[ae]" to R.drawable.food_mele,
@@ -130,8 +131,12 @@ internal fun Overview(
                                                 Text(option.window.label, style = MaterialTheme.typography.labelMedium)
                                                 val value = if (percentage) option.rate?.let { percent(it * 100) }
                                                     else option.differenceCents?.let(::signedEuro)
-                                                Text(value ?: "—", color = changeColor(option.differenceCents),
-                                                    style = MaterialTheme.typography.labelLarge)
+                                                Text(value ?: "Nessun dato", color = changeColor(option.differenceCents),
+                                                    style = if (value == null) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelLarge)
+                                                Text("${option.matched} su ${data.products.size}",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = if (option.lowCoverage(data.products.size)) coverageAmber
+                                                        else MaterialTheme.colorScheme.onSurfaceVariant)
                                             }
                                         }
                                     }
@@ -209,6 +214,10 @@ internal fun Tabs(labels: List<String>, index: Int, onSelect: (Int) -> Unit) {
 private fun Comparison(metric: WindowMetric, total: Int) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Confronto su ${metric.window.label}", style = MaterialTheme.typography.titleMedium)
+        val low = metric.lowCoverage(total)
+        Text("${metric.matched} su $total prodotti confrontabili",
+            style = MaterialTheme.typography.labelLarge,
+            color = if (low) coverageAmber else MaterialTheme.colorScheme.onSurfaceVariant)
         val change = metric.differenceCents
         if (change != null) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -216,7 +225,15 @@ private fun Comparison(metric: WindowMetric, total: Int) {
                     fontWeight = FontWeight.SemiBold, color = changeColor(change))
                 Text(percent(metric.rate!! * 100), color = changeColor(change), style = MaterialTheme.typography.titleMedium)
             }
-        } else Text("Nessun prodotto ha prezzi in entrambi i periodi.", style = MaterialTheme.typography.bodySmall)
+            if (low) Text("Copertura bassa · La variazione riguarda meno della metà dei prodotti del paniere.",
+                style = MaterialTheme.typography.bodySmall, color = coverageAmber)
+        } else {
+            Text(when {
+                metric.priorProducts == 0 -> "Nel periodo precedente non ci sono prezzi registrati."
+                metric.currentProducts == 0 -> "Nel periodo recente non ci sono prezzi registrati."
+                else -> "I due periodi non hanno prodotti in comune. Per il confronto serve un prezzo dello stesso prodotto in entrambi."
+            }, style = MaterialTheme.typography.bodyMedium)
+        }
         val maxCost = maxOf(metric.currentCost, metric.priorCost)
         val windows = listOf(
             Triple("Periodo precedente", metric.priorCost, day(metric.priorStart!!) + " – " + day(metric.priorEnd!!)),
@@ -225,7 +242,7 @@ private fun Comparison(metric: WindowMetric, total: Int) {
         windows.forEachIndexed { i, (title, cost, dates) ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                Text(if (change != null) euro(cost) else "—", style = MaterialTheme.typography.titleSmall)
+                Text(if (change != null) euro(cost) else productCount(if (i == 0) metric.priorProducts else metric.currentProducts), style = MaterialTheme.typography.titleSmall)
             }
             if (maxCost > 0) {
                 Box(Modifier.fillMaxWidth().height(6.dp).background(MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.small)) {
@@ -235,7 +252,7 @@ private fun Comparison(metric: WindowMetric, total: Int) {
             }
             Text(dates, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Text("${metric.window.days} giorni per periodo · ${productCount(metric.matched)} su $total",
+        Text("${metric.window.days} giorni per periodo",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

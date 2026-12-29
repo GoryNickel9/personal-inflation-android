@@ -1,11 +1,17 @@
-# Prezzi · Android
+# Dispensa · Android
 
 App Android nativa in Kotlin e Jetpack Compose, portata da `personal-inflation`. Usa lo stesso backend del sito e conserva formule, centesimi, quantità di riferimento e identità dei prodotti per nome e marca.
+
+## Dispensa 2.0
+
+Il riepilogo mostra il costo alle ultime quotazioni e il confronto tra due periodi. Tocca **€** o **%** e scegli la durata. Il dettaglio parte dai tre prodotti che incidono di più. Tocca il nome per aprire il grafico oppure **+** per registrare un acquisto.
+
+Il modulo propone l’ultimo prezzo disponibile entro la data scelta. Cambiare prodotto richiede conferma quando ci sono campi da conservare. Puoi usare gli acquisti recenti anche per prodotti storici a pezzo.
 
 ## Funzioni
 
 - Riepilogo con confronti su 30, 90, 180, 365, 730, 1095 e 1825 giorni. Le finestre sono consecutive, includono il giorno dell’ultimo acquisto e confrontano le medie dei soli prodotti presenti in entrambe.
-- Paniere con costo, indice concatenato dei prezzi, effetto in euro, confronto annuo, grafici nativi selezionabili per data e storico completo. Ogni prodotto può mostrare il prezzo unitario o il costo della quantità di riferimento.
+- Il **Paniere** separa prodotti e andamento. Le variazioni dall’inizio e su base annua confrontano gli stessi prodotti alle due date, come sul sito. L’interruttore **Indice concatenato** mantiene il calcolo delle versioni precedenti. Ogni prodotto può mostrare il prezzo unitario o il costo della quantità di riferimento.
 - Registrazione di acquisti con testo libero, suggerimenti per prodotto e marca, prezzi con virgola o punto, calendario, luogo e nota. I prodotti esistenti mantengono unità e quantità; i nuovi usano kg o litri. I prodotti precedenti per pezzo restano utilizzabili.
 - Tema scuro, navigazione inferiore, conferma delle rimozioni e conservazione dei campi durante la navigazione e la ricreazione della schermata.
 - Cache privata atomica degli ultimi dati caricati. Senza rete si possono consultare i dati già salvati; gli acquisti richiedono una risposta dal server. Le scritture non vengono ritentate automaticamente.

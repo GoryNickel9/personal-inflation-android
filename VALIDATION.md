@@ -1,4 +1,22 @@
-# Verifiche di Prezzi per Android
+# Verifiche di Dispensa per Android
+
+## Dispensa 2.0.0 · 29 dicembre 2026
+
+Il riferimento per i calcoli è il commit web `02dcd0a`. Lo script `scripts/generate-parity.mjs` genera 60 panieri di prova con seme `20261023` e ricava i risultati dal codice TypeScript. I test confrontano le sette durate, il contributo di ogni prodotto, le serie storiche e la variazione su base annua. Per gli acquisti e le rimozioni i test usano dati simulati.
+
+| Controllo locale | Risultato |
+| --- | --- |
+| Test JVM | 35 superati, inclusi i confronti con il sito |
+| Test Python per il rilascio | 9 superati |
+| Test strumentali su emulatore Android 15 (API 35) | 11 superati |
+| Lint | 0 errori, 14 avvisi in debug e 12 in release |
+| APK release | `cc.baldeddu.prezzi`, versione 2.0.0, codice 5. Firma verificata con `apksigner` e certificato identico alla 1.2.1 |
+
+Il test di rimozione con il grafico aperto ha rilevato che il pulsante poteva finire fuori schermo. Il cestino ora è accanto al prezzo. Dopo la correzione la suite completa ha verificato sia l’annullamento sia la conferma della rimozione, il ritorno dal grafico al riepilogo, il riuso dei prezzi in base alla data e la protezione delle bozze.
+
+Sul solo emulatore di prova ho installato la 1.2.1 firmata e caricato il paniere dal sito. Ho disattivato la rete e installato l’APK 2.0.0 locale con `adb install -r`. Android ha mantenuto la data della prima installazione. Il riepilogo di Dispensa ha mostrato il costo e i 24 prodotti salvati nella cache della versione precedente. Questa prova non copre dispositivi fisici o installazioni con firma debug.
+
+## Storico di Prezzi per Android
 
 Esecuzioni locali del 23 ottobre 2026, Windows, JBR 21.0.4, Gradle 8.13, Android Gradle Plugin 8.13.2, Kotlin 2.1.20. Emulatore di riferimento: Android 15, API 35, x86_64.
 

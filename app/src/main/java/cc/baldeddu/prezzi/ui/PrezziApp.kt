@@ -1,9 +1,8 @@
 package cc.baldeddu.prezzi.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Home
@@ -16,6 +15,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
@@ -40,6 +40,15 @@ private enum class Screen(val label: String) { Overview("Riepilogo"), Basket("Pa
 fun PrezziApp(model: TrackerViewModel, updates: UpdateViewModel? = null) = PrezziTheme {
     val state by model.state.collectAsStateWithLifecycle()
     var screen by rememberSaveable { mutableStateOf(Screen.Overview) }
+    var focusedId by rememberSaveable { mutableStateOf<Int?>(null) }
+    var trend by rememberSaveable { mutableStateOf(false) }
+    var shortcut by rememberSaveable { mutableStateOf<Int?>(null) }
+    var returnTo by rememberSaveable { mutableStateOf(Screen.Overview) }
+    val openPurchase: (Product?) -> Unit = { product ->
+        returnTo = screen
+        shortcut = product?.id
+        screen = Screen.Purchase
+    }
     val stateHolder = rememberSaveableStateHolder()
     val refresh = { if (!state.loading && !state.busy) model.refresh(force = true) }
     val lifecycle = LocalLifecycleOwner.current
@@ -49,31 +58,36 @@ fun PrezziApp(model: TrackerViewModel, updates: UpdateViewModel? = null) = Prezz
         onDispose { lifecycle.lifecycle.removeObserver(observer) }
     }
     LaunchedEffect(screen) { model.refresh() }
-    BackHandler(enabled = screen != Screen.Overview) { screen = Screen.Overview }
+    BackHandler(enabled = screen != Screen.Overview) {
+        if (screen == Screen.Purchase) screen = returnTo
+        else {
+            focusedId = null
+            screen = Screen.Overview
+        }
+    }
 
     Scaffold(
         topBar = {
-            Surface {
+            Surface(color = MaterialTheme.colorScheme.background) {
                 Row(Modifier.fillMaxWidth()
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-                    .padding(horizontal = 16.dp, vertical = 8.dp).heightIn(min = 64.dp),
+                    .padding(horizontal = 16.dp, vertical = 8.dp).heightIn(min = 44.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.small) {
-                        Icon(Icons.Default.ShoppingCart, null, Modifier.padding(10.dp), tint = MaterialTheme.colorScheme.primary)
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        Text("IL TUO PANIERE PERSONALE", style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+                    Image(painterResource(R.drawable.dispensa), stringResource(R.string.app_name),
+                        modifier = Modifier.width(146.dp).height(32.dp))
+                    Spacer(Modifier.weight(1f))
                     if (updates != null) UpdateControls(updates)
                 }
             }
         },
         bottomBar = {
-            NavigationBar {
+            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                 Screen.entries.forEach { destination ->
-                    NavigationBarItem(selected = screen == destination, onClick = { screen = destination },
+                    NavigationBarItem(selected = screen == destination, onClick = {
+                        if (destination == Screen.Basket) { focusedId = null; trend = false }
+                        if (destination == Screen.Purchase) returnTo = Screen.Overview
+                        screen = destination
+                    },
                         icon = { Icon(when (destination) {
                             Screen.Overview -> Icons.Default.Home
                             Screen.Basket -> Icons.Default.ShoppingCart
@@ -88,11 +102,23 @@ fun PrezziApp(model: TrackerViewModel, updates: UpdateViewModel? = null) = Prezz
                 customActions = if (state.loading || state.busy) emptyList()
                 else listOf(CustomAccessibilityAction("Aggiorna pagina") { refresh(); true })
             }, contentAlignment = Alignment.TopCenter) {
-            stateHolder.SaveableStateProvider(screen.name) {
+            val focus = state.data.products.firstOrNull { it.id == focusedId }
+            val key = when (screen) {
+                Screen.Basket -> "basket-${focus?.id ?: if (trend) "trend" else "products"}"
+                else -> screen.name
+            }
+            stateHolder.SaveableStateProvider(key) {
                 when (screen) {
-                    Screen.Overview -> Overview(state, { model.refresh(true) }, { screen = Screen.Purchase })
-                    Screen.Basket -> BasketScreen(state, { model.refresh(true) }, model::delete, { screen = Screen.Purchase })
-                    Screen.Purchase -> PurchaseScreen(state, model::purchase, { model.refresh(true) })
+                    Screen.Overview -> Overview(state, { model.refresh(true) }, openPurchase) { product, showTrend ->
+                        focusedId = product?.id
+                        trend = showTrend
+                        screen = Screen.Basket
+                    }
+                    Screen.Basket -> BasketScreen(state, { model.refresh(true) }, model::delete, openPurchase,
+                        focus, trend, onTab = { focusedId = null; trend = it },
+                        back = { focusedId = null; screen = Screen.Overview })
+                    Screen.Purchase -> PurchaseScreen(state, model::purchase, { model.refresh(true) },
+                        shortcut, { shortcut = null })
                 }
             }
         }
@@ -100,10 +126,9 @@ fun PrezziApp(model: TrackerViewModel, updates: UpdateViewModel? = null) = Prezz
 }
 
 @Composable
-internal fun PageHeading(title: String, subtitle: String, kicker: String? = null) {
+internal fun PageHeading(title: String, subtitle: String) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (kicker != null) Text(kicker, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-        Text(title, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold,
+        Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.semantics { heading() })
         Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -132,53 +157,6 @@ internal fun StatusMessages(state: TrackerState, refresh: () -> Unit) {
         if (state.hasData && state.fetchedAt != null) {
             Text((if (state.offline) "Dati salvati sul dispositivo · " else "Ultimo aggiornamento · ") + updatedAt(state.fetchedAt),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
-
-@Composable
-private fun Overview(state: TrackerState, refresh: () -> Unit, add: () -> Unit) {
-    val metrics = remember(state.data) { comparisonWindows.map { inflationFor(state.data, it) } }
-    LazyColumn(Modifier.widthIn(max = 760.dp).fillMaxSize(), contentPadding = PaddingValues(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        item { PageHeading("Il tuo costo\ndella vita", "Segui come cambiano i prezzi dei prodotti che acquisti.", "IL RIEPILOGO") }
-        item { StatusMessages(state, refresh) }
-        if (state.hasData) {
-            if (state.data.products.isEmpty()) item { EmptyBasket(add) }
-            else {
-                item {
-                    Text("Ogni scheda confronta il costo medio di due periodi consecutivi. Si parte dall’ultimo acquisto${state.data.anchorDate?.let { " (${day(it)})" } ?: ""}. Sono inclusi solo i prodotti con prezzi in entrambi i periodi.",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                items(metrics, key = { it.window.days }) { metric -> MetricCard(metric) }
-            }
-        }
-        item { MethodNote() }
-    }
-}
-
-@Composable
-private fun MetricCard(metric: WindowMetric) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(metric.window.label, style = MaterialTheme.typography.titleMedium)
-                Text("${metric.window.days} GIORNI", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            val difference = metric.differenceCents
-            Text(difference?.let(::signedEuro) ?: "—", style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.SemiBold, color = if (difference != null && difference > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
-            Text((metric.rate?.let { percent(it * 100) } ?: "Percentuale non disponibile") + " · sul paniere", style = MaterialTheme.typography.bodyMedium)
-            if (metric.matched > 0) {
-                Text("${metric.matched} ${if (metric.matched == 1) "prodotto confrontato" else "prodotti confrontati"} · ${euro(metric.priorCost)} → ${euro(metric.currentCost)}",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } else Text("Servono prezzi in entrambi i periodi.", style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (metric.anchor != null) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Text("Recente: ${day(metric.currentStart!!)} – ${day(metric.anchor)}\nPrecedente: ${day(metric.priorStart!!)} – ${day(metric.priorEnd!!)}",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
         }
     }
 }

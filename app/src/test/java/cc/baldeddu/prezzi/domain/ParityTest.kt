@@ -19,17 +19,26 @@ class ParityTest {
                 close(expected.getDouble("currentCost"), actual.currentCost)
                 close(expected.getDouble("priorCost"), actual.priorCost)
                 assertEquals(expected.getInt("matched"), actual.matched)
+                val details = expected.getJSONArray("contributions")
+                assertEquals(details.length(), actual.contributions.size)
+                actual.contributions.forEachIndexed { k, contribution ->
+                    val reference = details.getJSONObject(k)
+                    assertEquals(reference.getInt("id"), contribution.product.id)
+                    close(reference.getDouble("change"), contribution.changeCents)
+                }
                 if (expected.isNull("rate")) assertNull(actual.rate) else close(expected.getDouble("rate"), actual.rate!!)
             }
-            val points = basketHistory(data)
+            val trends = basketTrends(data)
+            val points = trends.matched
             checkPoints(case.getJSONArray("points"), points, basket = true)
             data.products.forEachIndexed { j, product ->
                 checkPoints(case.getJSONArray("productPoints").getJSONArray(j), productHistory(product, data.observations))
             }
-            val annual = yearOverYear(points, true)
+            val annual = trends.annual
             if (case.isNull("annual")) assertNull(annual) else {
                 val expected = case.getJSONObject("annual")
                 assertEquals(expected.getString("priorDate"), annual!!.priorDate.toString())
+                assertEquals(expected.getInt("productCount"), annual.matchedCount)
                 close(expected.getDouble("changePercent"), annual.percent)
                 close(expected.getDouble("differenceCents"), annual.differenceCents)
             }
@@ -45,8 +54,6 @@ class ParityTest {
             close(row.getDouble("changePercent"), point.changePercent)
             close(row.getDouble("differenceCents"), point.differenceCents)
             if (basket) {
-                close(row.getDouble("priceIndex"), point.priceIndex)
-                close(row.getDouble("priceChangeCents"), point.priceChangeCents)
                 assertEquals(row.getInt("productCount"), point.productCount)
                 assertEquals(row.getInt("addedProductCount"), point.addedProductCount)
             }

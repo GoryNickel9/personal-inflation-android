@@ -10,6 +10,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -25,7 +26,8 @@ import java.time.ZoneOffset
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun PurchaseScreen(state: TrackerState, purchase: (PurchaseDraft) -> Unit, refresh: () -> Unit) {
+internal fun PurchaseScreen(state: TrackerState, purchase: (PurchaseDraft) -> Unit, refresh: () -> Unit,
+    shortcut: Int?, consumed: () -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
     var brand by rememberSaveable { mutableStateOf("") }
     var unit by rememberSaveable { mutableStateOf("kg") }
@@ -34,6 +36,8 @@ internal fun PurchaseScreen(state: TrackerState, purchase: (PurchaseDraft) -> Un
     var date by rememberSaveable { mutableStateOf("") }
     var location by rememberSaveable { mutableStateOf("") }
     var note by rememberSaveable { mutableStateOf("") }
+    var preferredId by rememberSaveable { mutableStateOf<Int?>(null) }
+    var replaceId by rememberSaveable { mutableStateOf<Int?>(null) }
     var showErrors by rememberSaveable { mutableStateOf(false) }
     var pickerOpen by rememberSaveable { mutableStateOf(false) }
     var lastSaved by rememberSaveable { mutableIntStateOf(state.savedPurchases) }
@@ -47,13 +51,46 @@ internal fun PurchaseScreen(state: TrackerState, purchase: (PurchaseDraft) -> Un
     LaunchedEffect(state.savedPurchases) {
         if (state.savedPurchases > 0 && state.savedPurchases != lastSaved) {
             name = ""; brand = ""; unit = "kg"; quantity = "1"; price = ""; date = ""; location = ""; note = ""
+            preferredId = null
             showErrors = false
             listState.scrollToItem(0)
         }
         lastSaved = state.savedPurchases
     }
-    val matching = remember(state.data, name, brand) { state.data.findProduct(name, brand) }
-    val draft = PurchaseDraft(name, brand, unit, quantity, price, date.ifEmpty { today.toString() }, location, note)
+    fun selectProduct(product: Product) {
+        name = product.name
+        brand = product.brand
+        preferredId = product.id
+        unit = "kg"; quantity = "1"; price = ""; date = ""; location = ""; note = ""
+        showErrors = false
+        keyboard?.hide()
+        scope.launch { listState.scrollToItem(0) }
+    }
+    fun requestProduct(product: Product) {
+        if (name.isNotBlank() || brand.isNotBlank() || price.isNotBlank() || note.isNotBlank() ||
+            location.isNotBlank() || date.isNotBlank() || quantity != "1" || unit != "kg") {
+            replaceId = product.id
+        } else selectProduct(product)
+    }
+    LaunchedEffect(shortcut, state.hasData, state.busy) {
+        if (shortcut != null && state.hasData && !state.busy) {
+            state.data.products.firstOrNull { it.id == shortcut }?.let(::requestProduct)
+            consumed()
+        }
+    }
+    state.data.products.firstOrNull { it.id == replaceId }?.let { selected ->
+        AlertDialog(onDismissRequest = { replaceId = null }, title = { Text("Sostituire la bozza?") },
+            text = { Text("Se scegli ${selected.label} perderai i campi non salvati.") },
+            confirmButton = { TextButton(onClick = { selectProduct(selected); replaceId = null }) { Text("Sostituisci") } },
+            dismissButton = { TextButton(onClick = { replaceId = null }) { Text("Mantieni bozza") } })
+    }
+    val recent = remember(state.data) { state.data.recentProducts() }
+    val matching = remember(state.data, name, brand, preferredId) { state.data.findProduct(name, brand, preferredId) }
+    val draft = PurchaseDraft(name, brand, unit, quantity, price, date.ifEmpty { today.toString() }, location, note, preferredId)
+    val prior = remember(state.data, matching, draft.date) {
+        val on = runCatching { LocalDate.parse(draft.date) }.getOrNull()
+        if (matching != null && on != null) state.data.lastKnownPrice(matching.id, on) else null
+    }
     val errors = if (showErrors) draft.errors(state.data, today) else emptyMap()
     val enabled = !state.busy
     if (pickerOpen) {
@@ -73,7 +110,7 @@ internal fun PurchaseScreen(state: TrackerState, purchase: (PurchaseDraft) -> Un
     }
     LazyColumn(state = listState, modifier = Modifier.widthIn(max = 760.dp).fillMaxSize(),
         contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        item { PageHeading("Registra un acquisto", "Il prodotto viene riconosciuto dal nome e dalla marca.", "UN PREZZO ALLA VOLTA") }
+        item { PageHeading("Registra un acquisto", "Il prodotto viene riconosciuto dal nome e dalla marca.") }
         item { StatusMessages(state, refresh) }
         if (errors.isNotEmpty()) item {
             Text("Correggi i campi indicati: ${errors.values.joinToString(" ")}", color = MaterialTheme.colorScheme.error)
@@ -91,7 +128,21 @@ internal fun PurchaseScreen(state: TrackerState, purchase: (PurchaseDraft) -> Un
         }
         if (matching != null) item {
             Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.small) {
-                Text("${matching.label} è già nel paniere. Aggiungo il prezzo per ${matching.unit} allo storico. Quantità di riferimento: ${quantity(matching.basketQuantity)} ${matching.unit}.", Modifier.padding(16.dp))
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Ingredient(matching)
+                        Text("${matching.label} · ${quantity(matching.basketQuantity)} ${matching.unit} nel paniere",
+                            style = MaterialTheme.typography.titleSmall)
+                    }
+                    if (prior != null) {
+                        Text("Ultimo prezzo del ${day(prior.observedOn)}", style = MaterialTheme.typography.bodySmall)
+                        OutlinedButton(onClick = {
+                            price = java.math.BigDecimal.valueOf(prior.unitPriceCents.toLong(), 2).toPlainString().replace('.', ',')
+                        }, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
+                            Text("Usa ${euro(prior.unitPriceCents.toDouble())}/${matching.unit}")
+                        }
+                    } else Text("Nessun prezzo fino a questa data.", style = MaterialTheme.typography.bodySmall)
+                }
             }
         } else {
             item {
@@ -110,6 +161,14 @@ internal fun PurchaseScreen(state: TrackerState, purchase: (PurchaseDraft) -> Un
             }
         }
         item { InputField("Prezzo (€/${matching?.unit ?: unit})", price, { price = it }, enabled, errors["price"], KeyboardType.Decimal) }
+        val cents = priceInCents(price)
+        if (matching != null && prior != null && cents != null) item {
+            val difference = cents - prior.unitPriceCents
+            Text(if (difference == 0) "Prezzo invariato" else
+                "${signedEuro(difference.toDouble())}/${matching.unit} rispetto all’ultimo prezzo",
+                color = if (difference > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.bodySmall)
+        }
         item {
             OutlinedTextField(value = draft.date, onValueChange = { date = it }, label = { Text("Giorno dell’acquisto") },
                 modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = enabled, isError = errors.containsKey("date"),
@@ -137,6 +196,22 @@ internal fun PurchaseScreen(state: TrackerState, purchase: (PurchaseDraft) -> Un
         }
         item { Text("Il salvataggio richiede Internet e aggiorna anche il sito. Il prezzo deve essere già espresso per ${matching?.unit ?: unit}.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        if (recent.isNotEmpty()) item {
+            Column {
+                Text("Acquisti recenti", style = MaterialTheme.typography.titleMedium)
+                recent.forEach { (product, last) ->
+                    TextButton(onClick = { requestProduct(product) }, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
+                        Ingredient(product)
+                        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                            Text(product.label)
+                            Text("${euro(last.unitPriceCents.toDouble())}/${product.unit} · ${day(last.observedOn)}",
+                                style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text("+", style = MaterialTheme.typography.titleLarge)
+                    }
+                }
+            }
+        }
     }
 }
 

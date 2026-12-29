@@ -69,10 +69,10 @@ jobs:
         run: |
           set -euo pipefail
           cat > "$RUNNER_TEMP/release-notes.md" <<'NOTES'
-          Prezzi per Android. Aggiornamento della pagina trascinando verso il basso, controllo automatico delle release e installazione verificata tramite Android.
+          Dispensa per Android. Confronta il costo del paniere in euro o in percentuale, scopri quanto incide ciascun prodotto e registra un acquisto partendo dall’ultimo prezzo noto.
 
-          Installa l'APK allegato. Per passare dal vecchio APK debug alla release serve una prima reinstallazione: i prezzi restano nel database del sito. Non disinstallare le successive versioni release; usa l'aggiornamento dall'app.
+          Se hai già installato la versione firmata di Prezzi, aggiornala direttamente senza disinstallarla. L’app usa lo stesso archivio del sito.
           NOTES
           printf '\nCommit: %s\n' "$GITHUB_SHA" >> "$RUNNER_TEMP/release-notes.md"
-          gh release create "$RELEASE_TAG" artifacts/release/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "Prezzi $RELEASE_TAG" --notes-file "$RUNNER_TEMP/release-notes.md"
+          gh release create "$RELEASE_TAG" artifacts/release/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "Dispensa $RELEASE_TAG" --notes-file "$RUNNER_TEMP/release-notes.md"
           gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest

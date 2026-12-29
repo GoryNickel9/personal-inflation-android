@@ -9,9 +9,12 @@ val comparisonWindows = listOf(
     ComparisonWindow(1095, "36 mesi"), ComparisonWindow(1825, "60 mesi"),
 )
 
+data class Contribution(val product: Product, val changeCents: Double)
+
 data class WindowMetric(
     val window: ComparisonWindow, val anchor: LocalDate?, val matched: Int,
     val currentCost: Double, val priorCost: Double,
+    val contributions: List<Contribution> = emptyList(),
 ) {
     val rate: Double? get() = if (matched > 0 && priorCost > 0) currentCost / priorCost - 1 else null
     val differenceCents: Double? get() = if (matched > 0) currentCost - priorCost else null
@@ -28,18 +31,20 @@ fun inflationFor(data: TrackerData, window: ComparisonWindow): WindowMetric {
     val priorStart = start.minusDays(window.days.toLong())
     var currentCost = 0.0
     var priorCost = 0.0
-    var matched = 0
+    val contributions = mutableListOf<Contribution>()
     val grouped = data.observations.groupBy { it.productId }
     for (product in data.products) {
         val entries = grouped[product.id].orEmpty()
         val current = entries.filter { it.observedOn >= start && it.observedOn < end }
         val prior = entries.filter { it.observedOn >= priorStart && it.observedOn < start }
         if (current.isEmpty() || prior.isEmpty()) continue
-        currentCost += current.map { it.unitPriceCents }.average() * product.basketQuantity
-        priorCost += prior.map { it.unitPriceCents }.average() * product.basketQuantity
-        matched++
+        val now = current.map { it.unitPriceCents }.average() * product.basketQuantity
+        val before = prior.map { it.unitPriceCents }.average() * product.basketQuantity
+        currentCost += now
+        priorCost += before
+        contributions += Contribution(product, now - before)
     }
-    return WindowMetric(window, anchor, matched, currentCost, priorCost)
+    return WindowMetric(window, anchor, contributions.size, currentCost, priorCost, contributions)
 }
 
 data class PricePoint(
@@ -58,19 +63,33 @@ fun productHistory(product: Product, observations: List<Observation>, unitBasis:
     val baseline = (entries.firstOrNull()?.unitPriceCents ?: return emptyList()) * quantity
     return entries.map {
         val price = it.unitPriceCents * quantity
-        PricePoint(it.observedOn, price, if (baseline > 0) (price / baseline - 1) * 100 else 0.0, price - baseline)
+        PricePoint(it.observedOn, price, if (baseline > 0) (price - baseline) / baseline * 100 else 0.0, price - baseline)
     }
 }
 
-// Port of lib/price-history.ts. A new product enters the next price-index link.
-fun basketHistory(data: TrackerData): List<PricePoint> {
-    val histories = data.products.map { it to dailyPrices(it.id, data.observations) }.filter { it.second.isNotEmpty() }
+data class BasketTrends(
+    val matched: List<PricePoint>,
+    val annual: AnnualChange?,
+    val chained: List<PricePoint>,
+)
+
+fun basketHistory(data: TrackerData): List<PricePoint> = basketTrends(data).chained
+
+// Both series share daily prices. Dispensa compares the products present at the
+// baseline; the optional chained index uses adjacent dates instead.
+fun basketTrends(data: TrackerData): BasketTrends {
+    val byProduct = data.observations.groupBy { it.productId }
+    val histories = data.products.map { it to dailyPrices(it.id, byProduct[it.id].orEmpty()) }
+        .filter { it.second.isNotEmpty() }
+    if (histories.isEmpty()) return BasketTrends(emptyList(), null, emptyList())
     val dates = histories.flatMap { it.second.map(Observation::observedOn) }.distinct().sorted()
     val positions = IntArray(histories.size) { -1 }
     var index = 1.0
     var priceEffect = 0.0
     var baseline = 0.0
-    return dates.mapIndexed { dayIndex, date ->
+    val matched = ArrayList<PricePoint>(dates.size)
+    val chained = dates.mapIndexed { dayIndex, date ->
+        var comparable = 0.0
         var total = 0.0
         var prior = 0.0
         var current = 0.0
@@ -82,6 +101,7 @@ fun basketHistory(data: TrackerData): List<PricePoint> {
             if (positions[i] >= 0) {
                 val cost = entries[positions[i]].unitPriceCents * product.basketQuantity
                 total += cost
+                if (entries.first().observedOn == dates.first()) comparable += cost
                 count++
                 if (previous < 0) {
                     if (dayIndex > 0) added++
@@ -94,11 +114,25 @@ fun basketHistory(data: TrackerData): List<PricePoint> {
         if (dayIndex == 0) baseline = total
         if (prior > 0) index *= current / prior
         priceEffect += current - prior
+        val difference = comparable - baseline
+        matched += PricePoint(date, total, difference / baseline * 100, difference, count, added)
         PricePoint(date, total, (index - 1) * 100, total - baseline, count, added, index, priceEffect)
     }
+    val target = dates.last().minusYears(1)
+    val annual = matched.lastOrNull { it.date <= target }?.let { prior ->
+        val current = histories.sumOf { (product, entries) ->
+            if (entries.first().observedOn <= target) entries.last().unitPriceCents * product.basketQuantity else 0.0
+        }
+        val difference = current - prior.priceCents
+        AnnualChange(target, prior.date, difference / prior.priceCents * 100, difference, prior.productCount)
+    }
+    return BasketTrends(matched, annual, chained)
 }
 
-data class AnnualChange(val target: LocalDate, val priorDate: LocalDate, val percent: Double, val differenceCents: Double)
+data class AnnualChange(
+    val target: LocalDate, val priorDate: LocalDate, val percent: Double,
+    val differenceCents: Double, val matchedCount: Int? = null,
+)
 
 fun yearOverYear(points: List<PricePoint>, basket: Boolean = false): AnnualChange? {
     val latest = points.lastOrNull() ?: return null

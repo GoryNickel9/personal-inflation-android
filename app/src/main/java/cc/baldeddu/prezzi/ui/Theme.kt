@@ -9,25 +9,25 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 private val colors = darkColorScheme(
-    primary = Color(0xFFD9F28D), onPrimary = Color(0xFF233318),
-    primaryContainer = Color(0xFF315B43), onPrimaryContainer = Color(0xFFE6F4DF),
-    secondary = Color(0xFFA7D5AE), onSecondary = Color(0xFF163723),
-    secondaryContainer = Color(0xFF2B4032), onSecondaryContainer = Color(0xFFD9E8DC),
-    background = Color(0xFF142019), onBackground = Color(0xFFEDF2E9),
-    surface = Color(0xFF1C2B22), onSurface = Color(0xFFEDF2E9),
-    surfaceDim = Color(0xFF142019), surfaceBright = Color(0xFF2F4234),
-    surfaceContainerLowest = Color(0xFF101912), surfaceContainerLow = Color(0xFF1C2B22),
-    surfaceContainer = Color(0xFF223328), surfaceContainerHigh = Color(0xFF283B2D),
-    surfaceContainerHighest = Color(0xFF304536),
-    surfaceVariant = Color(0xFF293B2E), onSurfaceVariant = Color(0xFFC3CEC5),
-    outline = Color(0xFF829386), outlineVariant = Color(0xFF415548),
-    error = Color(0xFFF1A58E), onError = Color(0xFF531E11),
+    primary = Color(0xFFACEACA), onPrimary = Color(0xFF0F211E),
+    primaryContainer = Color(0xFF1B4439), onPrimaryContainer = Color(0xFFDCF4E7),
+    secondary = Color(0xFF88DFB7), onSecondary = Color(0xFF10372E),
+    secondaryContainer = Color(0xFF25463D), onSecondaryContainer = Color(0xFFDCF4E7),
+    background = Color(0xFF0F211E), onBackground = Color(0xFFF3F9F5),
+    surface = Color(0xFF192F2B), onSurface = Color(0xFFF3F9F5),
+    surfaceDim = Color(0xFF0F211E), surfaceBright = Color(0xFF315148),
+    surfaceContainerLowest = Color(0xFF0F211E), surfaceContainerLow = Color(0xFF192F2B),
+    surfaceContainer = Color(0xFF192F2B), surfaceContainerHigh = Color(0xFF213C35),
+    surfaceContainerHighest = Color(0xFF25463D),
+    surfaceVariant = Color(0xFF1F3932), onSurfaceVariant = Color(0xFFB3CBC2),
+    outline = Color(0xFF87A99D), outlineVariant = Color(0xFF2E453E),
+    error = Color(0xFFFFAE93), onError = Color(0xFF531E11),
     errorContainer = Color(0xFF422B24), onErrorContainer = Color(0xFFFFDBCE),
 )
 
 @Composable
 fun PrezziTheme(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = colors, shapes = Shapes(
-        small = RoundedCornerShape(12.dp), medium = RoundedCornerShape(20.dp), large = RoundedCornerShape(24.dp),
+        small = RoundedCornerShape(10.dp), medium = RoundedCornerShape(16.dp), large = RoundedCornerShape(24.dp),
     ), content = content)
 }

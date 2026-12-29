@@ -113,7 +113,7 @@ object TrackerJson {
 
     fun purchaseBody(draft: PurchaseDraft, data: TrackerData): JSONObject {
         require(draft.errors(data).isEmpty()) { "Correggi i campi indicati prima di salvare." }
-        val existing = data.findProduct(draft.name, draft.brand)
+        val existing = data.findProduct(draft.name, draft.brand, draft.preferredId)
         return JSONObject().put("name", draft.name.trim()).put("brand", draft.brand.trim())
             .put("unit", existing?.unit ?: draft.unit)
             .put("basketQuantity", existing?.basketQuantity ?: draft.quantity.replace(',', '.').toDouble())

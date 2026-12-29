@@ -37,11 +37,11 @@ Gli asset pubblicati sono:
 
 | Asset | Contenuto |
 | --- | --- |
-| `PrezziNelTempo-<versione>.apk` | APK release firmato e ottimizzato di Prezzi |
+| `PrezziNelTempo-<versione>.apk` | APK release firmato e ottimizzato di Dispensa |
 | `update.json` | Schema 1, package, codice/nome versione, API minima, nome APK, dimensione e SHA-256 |
 | `SHA256SUMS.txt` | Checksum dell’APK e del manifest |
 
-Il nome tecnico dell’asset resta `PrezziNelTempo-<versione>.apk` per permettere anche alla versione 1.1.0 di riconoscerlo. Il nome mostrato nel launcher, nell’intestazione e nell’installer è **Prezzi**. Package e chiave restano gli stessi: il cambio di nome non richiede una reinstallazione.
+Il nome tecnico dell’asset resta `PrezziNelTempo-<versione>.apk` per permettere anche alla versione 1.1.0 di riconoscerlo. Il nome mostrato nel launcher, nell’intestazione e nell’installer è **Dispensa**. Package e chiave restano gli stessi: il cambio di nome non richiede una reinstallazione.
 
 Le action sono fissate a commit SHA. Le release non vengono sovrascritte: se una pubblicazione fallisce dopo aver creato la draft, controlla ed elimina solo quella draft incompleta prima di ripetere il workflow. Non spostare un tag di una release già pubblicata.
 

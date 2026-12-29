@@ -4,6 +4,10 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.ui.Alignment
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
@@ -28,7 +32,7 @@ internal fun PriceChart(points: List<PricePoint>, basket: Boolean = false) {
     var selection by rememberSaveable { mutableIntStateOf(-1) }
     val index = if (selection < 0) points.lastIndex else selection.coerceIn(points.indices)
     val selected = points[index]
-    val accent = MaterialTheme.colorScheme.primary
+    val accent = if (percentage) androidx.compose.ui.graphics.Color(0xFFF6C26C) else MaterialTheme.colorScheme.primary
     val grid = MaterialTheme.colorScheme.outlineVariant
     val values = remember(points, percentage) { points.map { if (percentage) it.changePercent else it.priceCents } }
     val low = values.min()
@@ -65,7 +69,10 @@ internal fun PriceChart(points: List<PricePoint>, basket: Boolean = false) {
             val path = Path().apply {
                 points.indices.forEach { i ->
                     val point = position(i)
-                    if (i == 0) moveTo(point.x, point.y) else lineTo(point.x, point.y)
+                    if (i == 0) moveTo(point.x, point.y) else {
+                        lineTo(point.x, position(i - 1).y)
+                        lineTo(point.x, point.y)
+                    }
                 }
             }
             drawPath(path, accent, style = Stroke(width = 2.5.dp.toPx()))
@@ -77,9 +84,17 @@ internal fun PriceChart(points: List<PricePoint>, basket: Boolean = false) {
             Text(day(points.first().date), style = MaterialTheme.typography.labelSmall)
             if (points.size > 1) Text(day(points.last().date), style = MaterialTheme.typography.labelSmall)
         }
-        if (points.size > 1) Slider(value = index.toFloat(), onValueChange = { selection = it.roundToInt() },
-            valueRange = 0f..points.lastIndex.toFloat(), steps = (points.size - 2).coerceIn(0, 1000),
-            modifier = Modifier.semantics { contentDescription = "Data del grafico" })
+        if (points.size > 1) Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { selection = index - 1 }, enabled = index > 0) {
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Prezzo precedente")
+            }
+            Slider(value = index.toFloat(), onValueChange = { selection = it.roundToInt() },
+                valueRange = 0f..points.lastIndex.toFloat(),
+                modifier = Modifier.weight(1f).semantics { contentDescription = "Data del grafico" })
+            IconButton(onClick = { selection = index + 1 }, enabled = index < points.lastIndex) {
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Prezzo successivo")
+            }
+        }
         Text("${day(selected.date)} · ${euro(selected.priceCents)} · ${percent(selected.changePercent)}",
             style = MaterialTheme.typography.bodyMedium)
         Text("${if (basket) "Effetto prezzi" else "Differenza dall’inizio"}: ${signedEuro(if (basket) selected.priceChangeCents else selected.differenceCents)}" +

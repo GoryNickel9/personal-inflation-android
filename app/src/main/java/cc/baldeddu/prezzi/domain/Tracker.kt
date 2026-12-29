@@ -22,9 +22,25 @@ data class TrackerData(val products: List<Product> = emptyList(), val observatio
     val anchorDate: LocalDate? get() = observations.maxOfOrNull { it.observedOn }
     fun entries(productId: Int): List<Observation> = observations.filter { it.productId == productId }
         .sortedWith(compareByDescending<Observation> { it.observedOn }.thenByDescending { it.id })
-    fun findProduct(name: String, brand: String): Product? = products.firstOrNull {
-        normalized(it.name) == normalized(name) && normalized(it.brand) == normalized(brand)
+    fun findProduct(name: String, brand: String, preferredId: Int? = null): Product? {
+        val matches = products.filter { normalized(it.name) == normalized(name) && normalized(it.brand) == normalized(brand) }
+        return matches.firstOrNull { it.id == preferredId } ?: matches.firstOrNull()
     }
+
+    fun latestByProduct(): List<Pair<Product, Observation>> {
+        val latest = observations.groupBy { it.productId }.mapValues { (_, rows) ->
+            rows.maxWith(compareBy<Observation> { it.observedOn }.thenBy { it.id })
+        }
+        return products.mapNotNull { p -> latest[p.id]?.let { p to it } }
+    }
+
+    fun recentProducts(): List<Pair<Product, Observation>> = latestByProduct()
+        .sortedWith(compareByDescending<Pair<Product, Observation>> { it.second.observedOn }.thenByDescending { it.second.id })
+        .take(4)
+
+    fun lastKnownPrice(productId: Int, date: LocalDate): Observation? = observations.asSequence()
+        .filter { it.productId == productId && it.observedOn <= date }
+        .maxWithOrNull(compareBy<Observation> { it.observedOn }.thenBy { it.id })
 }
 
 fun normalized(value: String): String = value.trim().lowercase(Locale.ITALIAN)
@@ -41,11 +57,12 @@ fun priceInCents(value: String): Int? {
 data class PurchaseDraft(
     val name: String = "", val brand: String = "", val unit: String = "kg", val quantity: String = "1",
     val price: String = "", val date: String = "", val location: String = "", val note: String = "",
+    val preferredId: Int? = null,
 ) {
     fun errors(data: TrackerData, today: LocalDate = purchaseToday()): Map<String, String> = buildMap {
         if (name.trim().isEmpty() || name.trim().length > 80) put("name", "Inserisci un nome, massimo 80 caratteri.")
         if (brand.trim().length > 80) put("brand", "Usa al massimo 80 caratteri.")
-        val existing = data.findProduct(name, brand)
+        val existing = data.findProduct(name, brand, preferredId)
         if (existing == null) {
             if (unit !in listOf("kg", "L")) put("unit", "Scegli kg o L.")
             val amount = quantity.replace(',', '.').toDoubleOrNull()

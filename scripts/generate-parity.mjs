@@ -4,8 +4,8 @@ import { resolve } from "node:path";
 import { mkdirSync, writeFileSync } from "node:fs";
 
 const source = resolve(process.argv[2] ?? "../personal-inflation");
-const { comparisonWindows, inflationFor } = await import(pathToFileURL(resolve(source, "lib/inflation.ts")));
-const { basketPriceHistory, productPriceHistory, basketYearOverYear } = await import(pathToFileURL(resolve(source, "lib/price-history.ts")));
+const { comparisonWindows, comparePrices } = await import(pathToFileURL(resolve(source, "lib/inflation.ts")));
+const { basketPriceHistory, productPriceHistory } = await import(pathToFileURL(resolve(source, "lib/price-history.ts")));
 let seed = 20261023;
 const random = (max) => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed % max; };
 const cases = Array.from({ length: 60 }, (_, index) => {
@@ -18,9 +18,11 @@ const cases = Array.from({ length: 60 }, (_, index) => {
   }))).map((entry, i) => ({ ...entry, id: i + 1 }));
   const data = { products, observations };
   const anchor = observations.map((e) => e.observedOn).sort().at(-1) ?? null;
-  const points = basketPriceHistory(data).points;
-  return { data, metrics: comparisonWindows.map((w) => inflationFor(data, w.duration, anchor)),
-    points, annual: basketYearOverYear(points),
+  const { points, annual } = basketPriceHistory(data);
+  return { data, metrics: comparisonWindows.map(({duration}) => {
+    const { metric, contributions } = comparePrices(data, duration, anchor);
+    return { ...metric, contributions: contributions.map(({product, change}) => ({id: product.id, change})) };
+  }), points, annual,
     productPoints: products.map((p) => productPriceHistory(p, observations)) };
 });
 const output = resolve("app/src/test/resources/parity.json");

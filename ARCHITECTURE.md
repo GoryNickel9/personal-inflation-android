@@ -28,6 +28,12 @@ Le mutazioni cancellano e attendono la lettura in corso prima di inviare la rich
 4. L’indice concatenato usa solo prodotti presenti in entrambe le date consecutive: `I_t = I_(t-1) × costo_corrente_condiviso / costo_precedente_condiviso`. L’effetto in euro somma le differenze sugli stessi prodotti. Il costo d’ingresso di un prodotto non è inflazione.
 5. Il confronto annuo usa l’ultimo punto non successivo all’anniversario; il 29 febbraio passa al 28 febbraio nell’anno precedente. I prezzi futuri non vengono usati per riempire il passato.
 
+### Confronti di Dispensa
+
+Il costo in ciascuna data somma gli ultimi prezzi noti per le quantità di riferimento. Per la variazione dall’inizio si usano solo i prodotti con un prezzo alla prima data. Per quella annuale la base è l’anniversario precedente. L’importo e la percentuale confrontano lo stesso insieme di prodotti. La vista facoltativa dell’indice concatenato mantiene la regola del punto 4.
+
+Le righe del riepilogo mostrano il contributo di ciascun prodotto, pari alla differenza delle due medie moltiplicata per la sua quantità. L’app arrotonda solo gli importi visualizzati. Il prezzo proposto in un acquisto retrodatato rispetta la data del modulo e l’identità del prodotto selezionato.
+
 ## Limiti
 
 L’app legge offline una copia dei dati; non offre creazione o sincronizzazione di acquisti offline. Non conserva versioni precedenti delle quantità o dei prodotti eliminati, come il sito. Modifiche e cancellazioni aggiornano l’archivio condiviso.

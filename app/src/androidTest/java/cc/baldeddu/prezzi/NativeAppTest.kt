@@ -69,7 +69,7 @@ class NativeAppTest {
     @Test fun pullRefreshForcesReloadOnAllPagesAndPreservesPurchaseDraft() {
         val gateway = FakeGateway(data)
         launch(gateway)
-        compose.onNodeWithText("Prezzi").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Dispensa").assertIsDisplayed()
         compose.onNodeWithContentDescription("Aggiorna dati").assertDoesNotExist()
         for (page in listOf("Riepilogo", "Paniere", "Acquisto")) {
             compose.onNodeWithText(page, useUnmergedTree = true).performClick()
@@ -104,9 +104,11 @@ class NativeAppTest {
     @Test fun nativeNavigationChartAndDeleteConfirmation() {
         val gateway = FakeGateway(data)
         launch(gateway)
-        compose.onNodeWithText("Il tuo costo\ndella vita").assertIsDisplayed()
+        compose.onNodeWithText("Costo del paniere").assertIsDisplayed()
         compose.onNodeWithText("Paniere", useUnmergedTree = true).performClick()
+        compose.onNodeWithText("Andamento").performClick()
         compose.onNodeWithText("Andamento del paniere").assertIsDisplayed()
+        compose.onNodeWithText("Prodotti").performClick()
         reveal(hasContentDescription("Rimuovi Latte · Marca test")).performClick()
         compose.onNodeWithText("Annulla").performClick()
         assertEquals(0, gateway.deletes)
@@ -157,6 +159,36 @@ class NativeAppTest {
         androidx.test.espresso.Espresso.closeSoftKeyboard()
         restoration.emulateSavedInstanceStateRestore()
         compose.onNodeWithText("Nome da conservare").assertExists()
+        assertEquals(0, gateway.writes)
+    }
+
+    @Test fun comparisonDrilldownAndRepeatPurchaseRespectDates() {
+        val gateway = FakeGateway(data)
+        launch(gateway)
+        reveal(hasText("12 mesi")).performClick()
+        compose.onNodeWithText("%").performClick()
+        reveal(hasText("Latte")).performClick()
+        reveal(hasContentDescription("Nascondi grafico di Latte · Marca test")).assertExists()
+        reveal(hasText("‹ Torna al confronto")).performClick()
+        reveal(hasText("Confronto su 12 mesi")).assertExists()
+        reveal(hasContentDescription("Registra acquisto di Latte · Marca test")).performClick()
+        reveal(hasText("Giorno dell’acquisto")).performTextReplacement("2024-06-01")
+        androidx.test.espresso.Espresso.closeSoftKeyboard()
+        reveal(hasText("Usa ", substring = true)).performClick()
+        reveal(hasText("1,00")).assertExists()
+        assertEquals(0, gateway.writes)
+    }
+
+    @Test fun repeatShortcutAsksBeforeReplacingDraft() {
+        val gateway = FakeGateway(data)
+        launch(gateway)
+        compose.onNodeWithText("Acquisto", useUnmergedTree = true).performClick()
+        reveal(hasText("Prodotto")).performTextInput("Pane diverso")
+        androidx.test.espresso.Espresso.closeSoftKeyboard()
+        compose.onNodeWithText("Paniere", useUnmergedTree = true).performClick()
+        reveal(hasContentDescription("Registra acquisto di Latte · Marca test")).performClick()
+        compose.onNodeWithText("Mantieni bozza").performClick()
+        reveal(hasText("Pane diverso")).assertExists()
         assertEquals(0, gateway.writes)
     }
 }
